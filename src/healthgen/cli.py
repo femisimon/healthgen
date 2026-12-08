@@ -19,6 +19,8 @@ def main(argv: list[str] | None = None) -> int:
     generator.add_argument("--count", type=int, default=1, help="number of claims (1–10000)")
     generator.add_argument("--scenario", choices=TRANSACTION_SCENARIOS.values())
     generator.add_argument("--output", type=Path, default=Path("output"))
+    generator.add_argument("--extension", choices=["x12", "edi"], default="x12",
+                           help="output file extension (default: x12)")
     generator.add_argument("--seed", type=int, default=DEFAULT_SEED)
     generator.add_argument("--anchor", type=date.fromisoformat, default=DEFAULT_ANCHOR)
     validator = commands.add_parser("validate", help="check a supported claim profile")
@@ -29,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "generate":
             first = generate(
                 args.output, seed=args.seed, anchor=args.anchor, count=args.count,
-                transaction=args.transaction, scenario=args.scenario,
+                transaction=args.transaction, scenario=args.scenario, extension=args.extension,
             )
             if args.count == 1:
                 print(first)

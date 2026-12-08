@@ -16,6 +16,27 @@ Open `claims-demo/expected.json` to see the fictional patient, provider, payer, 
 
 Use `837i` for an institutional claim or `837d` for a dental claim. The installed package uses only the Python standard library at runtime.
 
+## Choose .edi or .x12 files
+
+Starting with version 0.1.1, use `--extension edi` to generate files such as `claims_001.edi`. The default is `--extension x12`. Both extensions contain X12 EDI data and work with all three supported claim types.
+
+```sh
+python -m pip install --upgrade healthgen
+healthgen generate x12 837p --count 10 --seed 42 --extension edi --output edi-demo
+healthgen validate --file edi-demo/claims_001.edi
+healthgen generate x12 837p --count 10 --seed 42 --extension x12 --output x12-demo
+```
+
+The expected records, manifest hashes, and validation report refer to the chosen filenames. The Python API accepts `generate("edi-demo", extension="edi")`.
+
+With version 0.1.0, copy or rename a generated file to use an `.edi` suffix. For example, on macOS or Linux:
+
+```sh
+cp claims-demo/claims_001.x12 claims-demo/claims_001.edi
+```
+
+The original run metadata continues to reference the original `.x12` filename when files are renamed manually.
+
 ## Run from source
 
 Clone this repository or download the source archive, then run these commands from the project directory.
@@ -32,7 +53,7 @@ healthgen validate --file output-837d/claims_001.x12
 
 Use `--count 42` for 42 claims. HealthGen writes one EDI file per claim and includes all 42 patient records in `expected.json`. The seed controls reproducibility. Choose a new output directory for each run. Generation publishes the directory after writing and structurally validating the complete run. `--anchor YYYY-MM-DD` sets the interchange date. Service dates are selected up to 30 days earlier, starting no earlier than January 1, 2025. The default anchor is January 15, 2026. Matching generation settings and generator versions produce identical output bytes.
 
-- Each numbered `claims_*.x12` file contains one test interchange, group, transaction, and claim.
+- Each numbered `claims_*.x12` or `claims_*.edi` file contains one test interchange, group, transaction, and claim.
 - `expected.json` comes from the synthetic data model and links the claim and service line to the EDI file and control numbers. Charges use integer cents.
 - `manifest.json` identifies the generator and scenario versions, seed, anchor, guide version, and SHA-256 hashes of the other files.
 - `validation_report.json` records the local structural result.

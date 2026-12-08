@@ -16,7 +16,7 @@ from .scenario import (
 from .validation import validate
 from .x12 import TRANSACTION_GUIDES, controls, serialize
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 __all__ = ["generate", "validate"]
 TRANSACTION_SCENARIOS = {"837p": SCENARIO, "837i": OUTPATIENT_SCENARIO, "837d": DENTAL_SCENARIO}
 
@@ -89,8 +89,11 @@ def _record(claim: Claim, filename: str, number: int) -> dict:
 def generate(
     output: str | Path, *, seed: int = DEFAULT_SEED, anchor: date = DEFAULT_ANCHOR,
     count: int = 1, transaction: str = "837p", scenario: str | None = None,
+    extension: str = "x12",
 ) -> Path:
     """Generate a run into a new directory and return the first EDI path."""
+    if extension not in ("x12", "edi"):
+        raise ValueError("extension must be x12 or edi")
     if type(count) is not int or not 1 <= count <= 10_000:
         raise ValueError("count must be an integer from 1 through 10000")
     if transaction not in TRANSACTION_SCENARIOS:
@@ -108,7 +111,7 @@ def generate(
     results = []
     for number in range(1, count + 1):
         claim = build_claim(seed, anchor, number, scenario=supported_scenario)
-        filename = f"claims_{number:03d}.x12"
+        filename = f"claims_{number:03d}.{extension}"
         edi = serialize(claim, anchor, number, transaction_type=transaction)
         errors = validate(edi)
         if errors:
@@ -125,7 +128,7 @@ def generate(
     files["manifest.json"] = _json({
         "synthetic": True, "usage": "test-only", "generator_version": __version__,
         "x12_guide": guide, "scenario": supported_scenario, "scenario_version": SCENARIO_VERSION,
-        "seed": seed, "anchor": anchor.isoformat(), "claim_count": count,
+        "seed": seed, "anchor": anchor.isoformat(), "claim_count": count, "extension": extension,
         "sha256": {name: sha256(content).hexdigest() for name, content in files.items()},
     })
 
@@ -140,4 +143,4 @@ def generate(
     finally:
         if stage.exists():
             shutil.rmtree(stage)
-    return output / "claims_001.x12"
+    return output / f"claims_001.{extension}"

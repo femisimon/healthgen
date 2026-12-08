@@ -148,3 +148,37 @@ class SyntheticEngineTests(unittest.TestCase):
                         self.assertEqual(patient["address"]["state"], record["provider_address"]["state"])
                         provider = (record["billing_provider"], record["provider_npi"], record["provider_address"])
                         self.assertEqual(providers.setdefault(record["provider_id"], provider), provider)
+
+
+class FileExtensionTests(unittest.TestCase):
+    def test_edi_output_matches_x12_and_tracks_all_files(self):
+        with TemporaryDirectory() as temp:
+            for transaction in ("837p", "837i", "837d"):
+                x12 = generate(Path(temp) / f"{transaction}-x12", count=2, transaction=transaction)
+                edi = generate(Path(temp) / f"{transaction}-edi", count=2, transaction=transaction, extension="edi")
+                self.assertEqual(edi.name, "claims_001.edi")
+                records = json.loads((edi.parent / "expected.json").read_bytes())["claims"]
+                manifest = json.loads((edi.parent / "manifest.json").read_bytes())
+                report = json.loads((edi.parent / "validation_report.json").read_bytes())
+                self.assertEqual(manifest["extension"], "edi")
+                for number, record in enumerate(records, 1):
+                    filename = f"claims_{number:03d}.edi"
+                    content = (edi.parent / filename).read_bytes()
+                    self.assertEqual(content, (x12.parent / f"claims_{number:03d}.x12").read_bytes())
+                    self.assertEqual(record["edi"]["file"], filename)
+                    self.assertEqual(report["files"][number - 1]["file"], filename)
+                    self.assertEqual(manifest["sha256"][filename], sha256(content).hexdigest())
+                    self.assertEqual(validate(content), [])
+            with self.assertRaises(ValueError):
+                generate(Path(temp) / "invalid", extension="../edi")
+
+    def test_cli_generates_edi_directly(self):
+        with TemporaryDirectory() as temp:
+            result = subprocess.run(
+                [sys.executable, "-m", "healthgen", "generate", "x12", "837d",
+                 "--extension", "edi", "--output", str(Path(temp) / "output")],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(Path(result.stdout.strip()).is_file())
+            self.assertEqual(Path(result.stdout.strip()).suffix, ".edi")
